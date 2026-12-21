@@ -1,4 +1,4 @@
-import { COLORS, SIZES, sz, rc, cellName, createGame, moves, play, cpuPick, pname } from './game.js';
+import { COLORS, SIZES, DEFAULT_COLORS, MIN_COLORS, fixColors, fitSeats, sz, rc, cellName, createGame, moves, play, cpuPick, pname } from './game.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,10 +114,10 @@ function draw(st, canPlay, info = {}) {
 }
 
 // ---------------- 이 기기 모드 ----------------
-const defCfg = () => ({ size: 9, n: 2, seats: [{ type: 'human', color: 0 }, { type: 'cpu', color: 2 }, { type: 'cpu', color: 1 }, { type: 'cpu', color: 3 }] });
+const defCfg = () => ({ colors: [...DEFAULT_COLORS], size: 9, n: 2, seats: [{ type: 'human', color: 0 }, { type: 'cpu', color: 2 }, { type: 'cpu', color: 1 }, { type: 'cpu', color: 3 }] });
 
 function localNew() {
-  S = createGame(cfg.seats.slice(0, cfg.n), Math.random, cfg.size || 7);
+  S = createGame(cfg.seats.slice(0, cfg.n), Math.random, cfg.size || 7, cfg.colors);
   hist = []; winClosed = false;
   localRender();
 }
@@ -148,15 +148,13 @@ function renderSetup() {
     const s = cfg.seats[j];
     return `<div class="seat"><span>${j + 1}번</span>
       <select id="type${j}" aria-label="${j + 1}번 플레이어 종류"><option value="human"${s.type === 'human' ? ' selected' : ''}>사람</option><option value="cpu"${s.type === 'cpu' ? ' selected' : ''}>컴퓨터</option></select>
-      <select id="color${j}" aria-label="${j + 1}번 개구리 색">${COLORS.map((c, i) => `<option value="${i}"${s.color === i ? ' selected' : ''}>${c.name}</option>`).join('')}</select></div>`;
+      <select id="color${j}" aria-label="${j + 1}번 개구리 색">${cfg.colors.map(i => `<option value="${i}"${s.color === i ? ' selected' : ''}>${COLORS[i].name}</option>`).join('')}</select></div>`;
   }).join('');
 }
 function readSetup() {
   const n = +$('count').value, seats = cfg.seats.map(s => ({ ...s }));
   for (let j = 0; j < n; j++) if ($('type' + j)) seats[j] = { type: $('type' + j).value, color: +$('color' + j).value };
-  const used = new Set();
-  for (let j = 0; j < n; j++) { if (used.has(seats[j].color)) seats[j].color = COLORS.findIndex((_, i) => !used.has(i)); used.add(seats[j].color); }
-  return { n, seats };
+  return { n, seats: [...fitSeats(seats.slice(0, n), cfg.colors), ...seats.slice(n)] };
 }
 
 // ---------------- 온라인 모드 ----------------
@@ -222,7 +220,7 @@ function onlineRender() {
     const open = r.seats.filter(s => s.type === 'human' && !s.taken).length;
     $('oStart').hidden = !r.host;
     $('oStart').disabled = open > 0;
-    $('wHint').textContent = `${r.size || 7}×${r.size || 7} 판 · ` + (r.host
+    $('wHint').textContent = `${r.size || 7}×${r.size || 7} 판 · 색 ${(r.colors || DEFAULT_COLORS).map(i => COLORS[i].name).join('·')} · ` + (r.host
       ? (open ? `친구 ${open}명이 더 들어와야 시작할 수 있어요. 코드나 링크를 보내 주세요.` : '모두 모였어요. 시작해 보세요!')
       : '방장이 게임을 시작하기를 기다리고 있어요.');
     if (S) draw(S, false, { hideWin: true });
@@ -283,13 +281,41 @@ $('undo').onclick = localUndo;
 $('restart').onclick = () => { winClosed = false; mode === 'local' ? localNew() : sendMsg({ type: 'start' }); };
 $('again').onclick = () => { winClosed = false; mode === 'local' ? localNew() : sendMsg({ type: 'start' }); };
 $('win').onclick = e => { if (e.target === $('win')) { winClosed = true; $('win').classList.remove('show'); } };
-$('count').onchange = () => { cfg.seats = readSetup().seats; renderSetup(); };
-$('start').onclick = () => { const c = readSetup(); cfg.n = c.n; cfg.seats = c.seats; cfg.size = +$('size').value; $('setupBox').open = false; localNew(); };
-$('oCount').onchange = renderCpuChecks;
+$('count').onchange = () => { cfg.seats = readSetup().seats; renderLocalColors(); };
+
+// 색 고르기 칩: sel은 고른 색 번호 목록, n은 인원(색은 최소 max(3, 인원)개)
+function chips(el, sel, n, onChange) {
+  const min = Math.max(MIN_COLORS, n);
+  el.innerHTML = COLORS.map((c, i) => `<button type="button" class="chip" data-c="${i}" aria-pressed="${sel.includes(i)}"><span class="dot" style="background:${c.hex};border-color:${c.dk}"></span>${c.name}</button>`).join('')
+    + `<p class="muted">${sel.length}가지 색 · 적을수록 같은 색이 자주 이어져 연쇄와 멀리 뛰기가 많아져요. 최소 ${min}가지.</p>`;
+  el.onclick = e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const i = +b.dataset.c, on = sel.includes(i);
+    if (on && sel.length <= min) return toast(`색은 최소 ${min}가지가 필요해요.`);
+    onChange(on ? sel.filter(x => x !== i) : [...sel, i].sort((a, b) => a - b));
+  };
+}
+function renderLocalColors() {
+  const n = +$('count').value;
+  if ($('type0')) cfg.seats = readSetup().seats;
+  cfg.colors = fixColors(cfg.colors, n);
+  cfg.seats = [...fitSeats(cfg.seats.slice(0, n), cfg.colors), ...cfg.seats.slice(n)];
+  chips($('colors'), cfg.colors, n, c => { cfg.colors = c; renderLocalColors(); });
+  renderSetup();
+}
+let oColors = [...DEFAULT_COLORS];
+function renderOnlineColors() {
+  const n = +$('oCount').value, keep = +$('oColor').value;
+  oColors = fixColors(oColors, n);
+  chips($('oColors'), oColors, n, c => { oColors = c; renderOnlineColors(); });
+  $('oColor').innerHTML = oColors.map(i => `<option value="${i}"${i === keep ? ' selected' : ''}>${COLORS[i].name}</option>`).join('');
+}
+$('start').onclick = () => { renderLocalColors(); const c = readSetup(); cfg.n = c.n; cfg.seats = c.seats; cfg.size = +$('size').value; $('setupBox').open = false; localNew(); };
+$('oCount').onchange = () => { renderCpuChecks(); renderOnlineColors(); };
 $('name').oninput = () => store.set('name', $('name').value);
 $('create').onclick = () => {
   const n = +$('oCount').value;
-  sendMsg({ type: 'create', n, size: +$('oSize').value, color: +$('oColor').value, name: $('name').value, cpu: [false, ...Array.from({ length: n - 1 }, (_, j) => $('cpu' + (j + 1)).checked)] });
+  sendMsg({ type: 'create', n, size: +$('oSize').value, colors: oColors, color: +$('oColor').value, name: $('name').value, cpu: [false, ...Array.from({ length: n - 1 }, (_, j) => $('cpu' + (j + 1)).checked)] });
 };
 $('join').onclick = () => {
   const code = $('code').value.trim().toUpperCase();
@@ -306,13 +332,13 @@ $('copy').onclick = async () => {
 };
 
 // ---------------- 시작 ----------------
-$('oColor').innerHTML = COLORS.map((c, i) => `<option value="${i}">${c.name}</option>`).join('');
+renderOnlineColors();
 $('name').value = store.get('name') || '';
 renderCpuChecks();
 cfg = defCfg();
 $('count').value = cfg.n;
 $('size').value = cfg.size;
-renderSetup();
+renderLocalColors();
 localNew();
 
 const qs = new URLSearchParams(location.search).get('room');

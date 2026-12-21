@@ -4,7 +4,7 @@ import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
-import { COLORS, SIZES, createGame, play, cpuPick, pname } from './public/game.js';
+import { COLORS, SIZES, fixColors, createGame, play, cpuPick, pname } from './public/game.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), 'public');
 const PORT = Number(process.env.PORT) || 3000;
@@ -52,6 +52,7 @@ function roomView(room, pid) {
     code: room.code,
     n: room.n,
     size: room.size,
+    colors: room.colors,
     you: room.seats.findIndex(s => s.pid === pid),
     host: room.hostPid === pid,
     seats: room.seats.map(s => ({ type: s.type, color: s.color, name: s.name, taken: !!s.pid, connected: !!s.pid && sockets(room, s.pid).length > 0, auto: !!s.auto })),
@@ -144,11 +145,12 @@ const handlers = {
     if (rooms.size >= MAX_ROOMS) return send(ws, { type: 'error', msg: '서버에 방이 너무 많아요. 잠시 후 다시 해 주세요.' });
     const n = [2, 3, 4].includes(+m.n) ? +m.n : 2;
     const cpu = Array.isArray(m.cpu) ? m.cpu : [];
-    const want = Number.isInteger(m.color) && m.color >= 0 && m.color < COLORS.length ? m.color : 0;
-    const order = [want, ...COLORS.map((_, i) => i).filter(i => i !== want)];
+    const colors = fixColors(m.colors, n);
+    const want = colors.includes(m.color) ? m.color : colors[0];
+    const order = [want, ...colors.filter(i => i !== want)];
     const seats = Array.from({ length: n }, (_, i) => ({ type: i > 0 && cpu[i] ? 'cpu' : 'human', color: order[i], name: '', pid: null, auto: false }));
     const size = SIZES.includes(+m.size) ? +m.size : 7;
-    const room = { code: newCode(), n, size, seats, hostPid: null, game: null, clients: new Set(), cpuTimer: null, updated: Date.now() };
+    const room = { code: newCode(), n, size, colors, seats, hostPid: null, game: null, clients: new Set(), cpuTimer: null, updated: Date.now() };
     rooms.set(room.code, room);
     joinRoom(ws, room, m.name);
   },
@@ -163,7 +165,7 @@ const handlers = {
     if (room.game && room.game.winner < 0) return send(ws, { type: 'error', msg: '게임이 끝난 뒤에 다시 시작할 수 있어요.' });
     if (room.seats.some(s => s.type === 'human' && !s.pid)) return send(ws, { type: 'error', msg: '아직 빈 자리가 있어요.' });
     room.seats.forEach(s => (s.auto = false));
-    room.game = createGame(room.seats, Math.random, room.size);
+    room.game = createGame(room.seats, Math.random, room.size, room.colors);
     broadcast(room);
   },
   move(ws, m) {

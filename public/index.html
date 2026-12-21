@@ -81,6 +81,11 @@ input.code{text-transform:uppercase;letter-spacing:.2em;font-weight:700;max-widt
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:12px 18px;border-radius:12px;z-index:9;display:none;max-width:90vw}
 .toast.show{display:block}
 [hidden]{display:none!important}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips p{flex-basis:100%;margin:2px 0 0}
+.chip{display:flex;align-items:center;gap:6px;background:#ffffff12;color:var(--ink);font-weight:400;padding:0 12px 0 8px;border:2px solid transparent;opacity:.5}
+.chip[aria-pressed=true]{opacity:1;border-color:var(--ink);background:#ffffff26}
+.chip .dot{width:22px;height:22px;border-width:3px}
 </style>
 </head>
 <body>
@@ -107,6 +112,7 @@ input.code{text-transform:uppercase;letter-spacing:.2em;font-weight:700;max-widt
           <label for="oColor">내 색</label>
           <select id="oColor"></select>
         </div>
+        <div><p class="muted">판에 나올 색</p><div class="chips" id="oColors"></div></div>
         <div id="oCpu" class="row"></div>
         <button id="create">방 만들기</button>
         <h2>방 참가</h2>
@@ -142,6 +148,7 @@ input.code{text-transform:uppercase;letter-spacing:.2em;font-weight:700;max-widt
         <label for="size">판 크기
           <select id="size"><option value="7">7×7 (빠른 판)</option><option value="9">9×9</option><option value="12">12×12 (긴 판)</option></select>
         </label>
+        <div><p class="muted">판에 나올 색</p><div class="chips" id="colors"></div></div>
         <label for="count">인원
           <select id="count"><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option></select>
         </label>

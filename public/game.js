@@ -6,8 +6,30 @@ export const COLORS = [
   { name: '파랑', hex: '#2f7bff', dk: '#123f94', petals: 7 },
   { name: '보라', hex: '#a256ff', dk: '#55219b', petals: 4 },
   { name: '하양', hex: '#f6f3ea', dk: '#8e8a7c', petals: 8 },
-  { name: '초록', hex: '#3cc35a', dk: '#17692b', petals: 3 }
+  { name: '초록', hex: '#3cc35a', dk: '#17692b', petals: 3 },
+  { name: '주황', hex: '#ff8a1f', dk: '#9c4a00', petals: 9 },
+  { name: '분홍', hex: '#ff7ac8', dk: '#a3236e', petals: 2 },
+  { name: '하늘', hex: '#5fd7e8', dk: '#16798a', petals: 10 }
 ];
+export const DEFAULT_COLORS = [0, 1, 2, 3, 4, 5];
+export const MIN_COLORS = 3;
+
+// 판에 쓸 색 목록을 정리한다: 중복·잘못된 값 제거, 최소 개수(3개, 그리고 인원 수) 보장
+export function fixColors(list, n = 2) {
+  let c = [...new Set((Array.isArray(list) ? list : []).map(Number))].filter(i => Number.isInteger(i) && i >= 0 && i < COLORS.length).sort((a, b) => a - b);
+  for (const i of [...DEFAULT_COLORS, ...COLORS.keys()]) { if (c.length >= Math.max(MIN_COLORS, n)) break; if (!c.includes(i)) c.push(i); }
+  return c.sort((a, b) => a - b);
+}
+// 개구리 색이 판의 색 안에 있고 서로 겹치지 않게 맞춘다
+export function fitSeats(seats, colors) {
+  const used = new Set();
+  return seats.map(s => {
+    let c = s.color;
+    if (!colors.includes(c) || used.has(c)) c = colors.find(i => !used.has(i));
+    used.add(c);
+    return { ...s, color: c };
+  });
+}
 // 시작 자리: 모서리부터, 3명이면 아래쪽 가운데
 export function starts(n, size) {
   const L = size - 1, tl = 0, tr = L, bl = L * size, br = size * size - 1, bm = L * size + Math.floor(size / 2);
@@ -28,12 +50,14 @@ function adj(i, N) {
 }
 
 // seats: [{type:'human'|'cpu', color, name?}]
-export function createGame(seats, rnd = Math.random, size = 7) {
+export function createGame(seats, rnd = Math.random, size = 7, colorList = DEFAULT_COLORS) {
   const n = seats.length, N = SIZES.includes(size) ? size : 7;
+  const colors = fixColors(colorList, n);
+  seats = fitSeats(seats, colors);
   const st = {
-    n, size: N,
+    n, size: N, colors,
     seats: seats.map(s => ({ type: s.type, color: s.color, name: s.name || '' })),
-    board: Array.from({ length: N * N }, () => Math.floor(rnd() * COLORS.length)),
+    board: Array.from({ length: N * N }, () => colors[Math.floor(rnd() * colors.length)]),
     frogs: starts(n, N).map(p => ({ pos: p, alive: true })),
     turn: 0, chain: false, winner: -1, last: [],
     log: ['새 게임을 시작했어요.']
