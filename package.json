@@ -1,0 +1,16 @@
+{
+  "name": "frog-pond",
+  "version": "1.0.0",
+  "description": "개구리 연못: 연잎을 건너며 상대를 가두는 2~4인 온라인 보드게임",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

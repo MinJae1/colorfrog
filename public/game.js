@@ -1,0 +1,114 @@
+// 개구리 연못: 브라우저와 서버가 함께 쓰는 게임 규칙
+export const N = 7;
+export const COLORS = [
+  { name: '빨강', hex: '#f03c4b', dk: '#8f1520', petals: 5 },
+  { name: '노랑', hex: '#ffd21f', dk: '#9a7400', petals: 6 },
+  { name: '파랑', hex: '#2f7bff', dk: '#123f94', petals: 7 },
+  { name: '보라', hex: '#a256ff', dk: '#55219b', petals: 4 },
+  { name: '하양', hex: '#f6f3ea', dk: '#8e8a7c', petals: 8 },
+  { name: '초록', hex: '#3cc35a', dk: '#17692b', petals: 3 }
+];
+export const STARTS = { 2: [0, 48], 3: [0, 6, 45], 4: [0, 6, 42, 48] };
+
+export const rc = i => [i % N, Math.floor(i / N)];
+export const cellName = i => { const [x, y] = rc(i); return String.fromCharCode(65 + x) + (y + 1); };
+
+function adj(i) {
+  const [x, y] = rc(i), o = [];
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    if (!dx && !dy) continue;
+    const a = x + dx, b = y + dy;
+    if (a >= 0 && a < N && b >= 0 && b < N) o.push(b * N + a);
+  }
+  return o;
+}
+
+// seats: [{type:'human'|'cpu', color, name?}]
+export function createGame(seats, rnd = Math.random) {
+  const n = seats.length;
+  const st = {
+    n,
+    seats: seats.map(s => ({ type: s.type, color: s.color, name: s.name || '' })),
+    board: Array.from({ length: N * N }, () => Math.floor(rnd() * COLORS.length)),
+    frogs: STARTS[n].map(p => ({ pos: p, alive: true })),
+    turn: 0, chain: false, winner: -1, last: [],
+    log: ['새 게임을 시작했어요.']
+  };
+  beginTurn(st);
+  return st;
+}
+
+export function pname(st, k) {
+  const s = st.seats[k];
+  const base = s.name ? `${s.name}(${COLORS[s.color].name})` : `${COLORS[s.color].name} 개구리`;
+  return base + (s.type === 'cpu' ? '(컴퓨터)' : '');
+}
+
+const occ = st => new Set(st.frogs.filter(f => f.alive).map(f => f.pos));
+
+export function moves(st, k, chain = st.chain && k === st.turn) {
+  const f = st.frogs[k];
+  if (!f || !f.alive) return [];
+  const o = occ(st), res = new Map();
+  if (chain) {
+    const c = st.board[f.pos];
+    for (const a of adj(f.pos)) if (st.board[a] === c && !o.has(a)) res.set(a, 'chain');
+  } else {
+    for (const a of adj(f.pos)) if (st.board[a] >= 0 && !o.has(a)) res.set(a, 'step');
+    const col = st.seats[k].color;
+    st.board.forEach((c, i) => { if (c === col && !o.has(i) && i !== f.pos && !res.has(i)) res.set(i, 'leap'); });
+  }
+  return [...res].map(([to, kind]) => ({ to, kind }));
+}
+
+export function beginTurn(st) {
+  for (let g = 0; g < st.n + 1; g++) {
+    const alive = st.frogs.filter(f => f.alive).length;
+    if (alive <= 1) { st.winner = Math.max(0, st.frogs.findIndex(f => f.alive)); st.log.push(`${pname(st, st.winner)} 승리!`); return; }
+    if (!st.frogs[st.turn].alive) { st.turn = (st.turn + 1) % st.n; continue; }
+    if (moves(st, st.turn, false).length === 0) {
+      st.frogs[st.turn].alive = false;
+      st.log.push(`${pname(st, st.turn)}: 뛸 곳이 없어 탈락했어요.`);
+      st.turn = (st.turn + 1) % st.n;
+      continue;
+    }
+    return;
+  }
+}
+
+// 현재 차례 개구리를 to로 옮긴다. 성공하면 true.
+export function play(st, to) {
+  if (st.winner >= 0) return false;
+  const k = st.turn, m = moves(st, k).find(x => x.to === to);
+  if (!m) return false;
+  const f = st.frogs[k], from = f.pos;
+  f.pos = to; st.board[from] = -1; st.last = [from];
+  st.log.push(`${pname(st, k)}: ${{ leap: '멀리 뛰어', step: '옮겨', chain: '연쇄로 건너' }[m.kind]} ${cellName(to)}로.`);
+  if (st.log.length > 200) st.log.splice(0, st.log.length - 200);
+  st.chain = true;
+  if (moves(st, k).length) return true;
+  st.chain = false;
+  st.turn = (st.turn + 1) % st.n;
+  beginTurn(st);
+  return true;
+}
+
+export function cpuPick(st, rnd = Math.random) {
+  const k = st.turn;
+  let best = null, bs = -1e9;
+  for (const m of moves(st, k)) {
+    const t = { ...st, chain: false, board: st.board.slice(), frogs: st.frogs.map(f => ({ ...f })) };
+    t.board[t.frogs[k].pos] = -1; t.frogs[k].pos = m.to;
+    const mine = moves(t, k, false).length;
+    let sc = mine;
+    for (let j = 0; j < st.n; j++) {
+      if (j === k || !t.frogs[j].alive) continue;
+      const om = moves(t, j, false).length;
+      sc -= om * 1.3; if (om === 0) sc += 40;
+    }
+    if (mine === 0) sc -= 60;
+    sc += rnd() * 1.2;
+    if (sc > bs) { bs = sc; best = m; }
+  }
+  return best;
+}

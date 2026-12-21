@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개구리 연못</title>
+<meta name="description" content="연잎을 건너며 상대를 가두는 2~4인 전략 게임. 같은 기기 또는 온라인으로 함께 해요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d3a40;--deep:#082a2f;--ink:#f3efe2;--mute:#a9c9c4;--pad:#3f9a52;--padd:#2c7a3e;--acc:#ff7aa8;--line:#1d5a60}
+:root[data-theme=dark]{--bg:#07242a;--deep:#041a1e;--line:#164a50}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#07242a;--deep:#041a1e;--line:#164a50}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:22px;margin-bottom:10px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(16px,4vw)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 20px;margin-bottom:18px}
+header p{margin:0;color:var(--mute)}
+.game{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+@media(max-width:820px){.game{grid-template-columns:minmax(0,1fr)}}
+.pond{background:radial-gradient(circle at 30% 25%,#1f7a80,var(--deep) 75%);border-radius:28px;padding:clamp(8px,2vw,18px);box-shadow:inset 0 0 60px #0006}
+svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.status{display:flex;align-items:center;gap:12px;background:var(--deep);border-radius:18px;padding:14px 16px;margin-bottom:16px;min-height:72px}
+.status b{font-family:Jua,sans-serif;font-weight:400;font-size:22px}
+.status span{display:block;color:var(--mute);font-size:14px}
+.dot{width:34px;height:34px;border-radius:50%;flex:none;border:3px solid #0004}
+.players{display:grid;gap:8px;margin-bottom:16px}
+.pl{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:#ffffff0d}
+.pl.on{background:#ffffff22;outline:2px solid var(--ink)}
+.pl.out{opacity:.45;text-decoration:line-through}
+.pl .dot{width:24px;height:24px}
+.pl small{margin-left:auto;color:var(--mute)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:0;padding:0 16px;cursor:pointer}
+button{background:var(--acc);color:#2a0b16;font-weight:700}
+button.ghost{background:#ffffff1a;color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+select{background:#ffffff1a;color:var(--ink);padding:0 10px}
+select option{color:#111;background:#fff}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+details{background:#ffffff0d;border-radius:16px;padding:12px 16px;margin-bottom:12px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+.setup{display:grid;gap:10px;margin-top:12px}
+.setup label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.seat{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rules ol{margin:8px 0 0;padding-left:20px}
+.rules li{margin-bottom:6px}
+.log{max-height:180px;overflow:auto;font-size:14px;color:var(--mute);margin:0;padding-left:20px}
+.pad{cursor:default}
+.tgt{cursor:pointer}
+.tgt .ring{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.frog{transition:transform .38s cubic-bezier(.3,1.4,.5,1)}
+.frog.cur .body{animation:bob 1.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.rip{animation:rip .9s ease-out forwards;transform-box:fill-box;transform-origin:center}
+@keyframes rip{from{opacity:.9;transform:scale(.6)}to{opacity:0;transform:scale(1.5)}}
+.win{position:fixed;inset:0;display:none;place-items:center;background:#0009;padding:16px;z-index:5}
+.win.show{display:grid}
+.win div{background:var(--deep);border-radius:24px;padding:28px;text-align:center;max-width:380px}
+.win h2{font-size:36px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.modes{display:flex;gap:6px;background:var(--deep);border-radius:14px;padding:5px;margin-bottom:14px}
+.modes button{flex:1;background:transparent;color:var(--mute)}
+.modes button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+.panel{background:#ffffff0d;border-radius:16px;padding:14px 16px;margin-bottom:14px;display:grid;gap:12px}
+.panel h2{margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=text]{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:2px solid #ffffff33;background:#00000033;color:var(--ink);padding:0 12px;flex:1;min-width:8em}
+input.code{text-transform:uppercase;letter-spacing:.2em;font-weight:700;max-width:9em}
+.check{display:flex;align-items:center;gap:8px;min-height:44px}
+.check input{width:22px;height:22px}
+.big{font-family:Jua,sans-serif;font-size:44px;letter-spacing:.12em;line-height:1}
+.muted{color:var(--mute);font-size:14px;margin:0}
+.net{font-size:14px;color:var(--mute);margin:0 0 10px}
+.net.bad{color:#ffb4b4}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:12px 18px;border-radius:12px;z-index:9;display:none;max-width:90vw}
+.toast.show{display:block}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>개구리 연못</h1><p>개구리가 떠난 연잎은 가라앉고, 같은 색이 이어지면 연쇄로 계속 건너요. 마지막까지 뛸 곳이 남은 개구리가 이겨요.</p></header>
+<div class="game">
+  <div class="pond"><svg id="board" viewBox="0 0 700 700" role="img" aria-label="7×7 연못 보드"></svg></div>
+  <aside>
+    <div class="modes" role="group" aria-label="게임 방식">
+      <button id="mLocal" aria-pressed="true">이 기기에서</button>
+      <button id="mOnline" aria-pressed="false">온라인</button>
+    </div>
+
+    <div id="online" hidden>
+      <p class="net" id="net">서버에 연결하는 중…</p>
+      <div class="panel" id="lobby">
+        <label class="row" for="name">내 이름 <input type="text" id="name" maxlength="12" placeholder="예: 개굴이" autocomplete="nickname"></label>
+        <h2>방 만들기</h2>
+        <div class="row">
+          <label for="oCount">인원</label>
+          <select id="oCount"><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option></select>
+          <label for="oColor">내 색</label>
+          <select id="oColor"></select>
+        </div>
+        <div id="oCpu" class="row"></div>
+        <button id="create">방 만들기</button>
+        <h2>방 참가</h2>
+        <div class="row">
+          <input type="text" id="code" class="code" maxlength="4" placeholder="ABCD" aria-label="방 코드" autocomplete="off">
+          <button id="join">참가</button>
+        </div>
+      </div>
+      <div class="panel" id="wait" hidden>
+        <p class="muted">방 코드</p>
+        <div class="big" id="wCode"></div>
+        <div class="row"><button class="ghost" id="copy">초대 링크 복사</button><span class="muted" id="wLink"></span></div>
+        <div class="players" id="wSeats"></div>
+        <button id="oStart">게임 시작</button>
+        <p class="muted" id="wHint"></p>
+        <button class="ghost" id="wLeave">방 나가기</button>
+      </div>
+    </div>
+
+    <div id="play">
+      <div class="status" id="status"></div>
+      <div class="players" id="players"></div>
+      <div class="btns">
+        <button id="undo" class="ghost">되돌리기</button>
+        <button id="restart">새 게임</button>
+        <button id="leave" class="ghost" hidden>방 나가기</button>
+      </div>
+    </div>
+
+    <details id="setupBox">
+      <summary>게임 설정</summary>
+      <div class="setup">
+        <label for="count">인원
+          <select id="count"><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option></select>
+        </label>
+        <div id="seats"></div>
+        <button id="start">이 설정으로 시작</button>
+      </div>
+    </details>
+    <details class="rules" open>
+      <summary>규칙</summary>
+      <ol>
+        <li>내 차례에는 개구리를 <b>바로 옆 연잎</b>(대각선 포함 8방향)으로 옮기거나, <b>내 개구리와 같은 색</b> 연잎이라면 어디로든 멀리 뛸 수 있어요.</li>
+        <li>개구리가 떠난 연잎은 가라앉아요.</li>
+        <li><b>연쇄:</b> 도착한 연잎 바로 옆에 <b>같은 색 연잎</b>이 있으면 그쪽으로 계속 건너야 해요. 이어진 같은 색을 다 건널 때까지 상대는 기다려요.</li>
+        <li>내 차례에 갈 곳이 없으면 탈락해요. 마지막까지 남은 개구리가 이겨요.</li>
+      </ol>
+      <p style="margin:8px 0 0;color:var(--mute);font-size:14px">색마다 꽃잎 개수가 달라서 색을 구별하기 어려워도 알아볼 수 있어요.</p>
+    </details>
+    <details>
+      <summary>기록</summary>
+      <ol class="log" id="log"></ol>
+    </details>
+  </aside>
+</div>
+</div>
+<div class="win" id="win"><div><h2 id="winT"></h2><p id="winP"></p><button id="again">한 판 더</button></div></div>
+
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
