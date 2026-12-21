@@ -87,7 +87,7 @@ input.code{text-transform:uppercase;letter-spacing:.2em;font-weight:700;max-widt
 <div class="wrap">
 <header><h1>개구리 연못</h1><p>개구리가 떠난 연잎은 가라앉고, 같은 색이 이어지면 연쇄로 계속 건너요. 마지막까지 뛸 곳이 남은 개구리가 이겨요.</p></header>
 <div class="game">
-  <div class="pond"><svg id="board" viewBox="0 0 700 700" role="img" aria-label="7×7 연못 보드"></svg></div>
+  <div class="pond"><svg id="board" viewBox="0 0 900 900" role="img" aria-label="연못 보드"></svg></div>
   <aside>
     <div class="modes" role="group" aria-label="게임 방식">
       <button id="mLocal" aria-pressed="true">이 기기에서</button>
@@ -102,6 +102,8 @@ input.code{text-transform:uppercase;letter-spacing:.2em;font-weight:700;max-widt
         <div class="row">
           <label for="oCount">인원</label>
           <select id="oCount"><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option></select>
+          <label for="oSize">판 크기</label>
+          <select id="oSize"><option value="7">7×7</option><option value="9" selected>9×9</option><option value="12">12×12</option></select>
           <label for="oColor">내 색</label>
           <select id="oColor"></select>
         </div>
@@ -137,6 +139,9 @@ input.code{text-transform:uppercase;letter-spacing:.2em;font-weight:700;max-widt
     <details id="setupBox">
       <summary>게임 설정</summary>
       <div class="setup">
+        <label for="size">판 크기
+          <select id="size"><option value="7">7×7 (빠른 판)</option><option value="9">9×9</option><option value="12">12×12 (긴 판)</option></select>
+        </label>
         <label for="count">인원
           <select id="count"><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option></select>
         </label>

@@ -1,5 +1,5 @@
 // 개구리 연못: 브라우저와 서버가 함께 쓰는 게임 규칙
-export const N = 7;
+export const SIZES = [7, 9, 12];
 export const COLORS = [
   { name: '빨강', hex: '#f03c4b', dk: '#8f1520', petals: 5 },
   { name: '노랑', hex: '#ffd21f', dk: '#9a7400', petals: 6 },
@@ -8,13 +8,17 @@ export const COLORS = [
   { name: '하양', hex: '#f6f3ea', dk: '#8e8a7c', petals: 8 },
   { name: '초록', hex: '#3cc35a', dk: '#17692b', petals: 3 }
 ];
-export const STARTS = { 2: [0, 48], 3: [0, 6, 45], 4: [0, 6, 42, 48] };
+// 시작 자리: 모서리부터, 3명이면 아래쪽 가운데
+export function starts(n, size) {
+  const L = size - 1, tl = 0, tr = L, bl = L * size, br = size * size - 1, bm = L * size + Math.floor(size / 2);
+  return { 2: [tl, br], 3: [tl, tr, bm], 4: [tl, tr, bl, br] }[n];
+}
 
-export const rc = i => [i % N, Math.floor(i / N)];
-export const cellName = i => { const [x, y] = rc(i); return String.fromCharCode(65 + x) + (y + 1); };
+export const rc = (i, size) => [i % size, Math.floor(i / size)];
+export const cellName = (i, size) => { const [x, y] = rc(i, size); return String.fromCharCode(65 + x) + (y + 1); };
 
-function adj(i) {
-  const [x, y] = rc(i), o = [];
+function adj(i, N) {
+  const [x, y] = rc(i, N), o = [];
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
     if (!dx && !dy) continue;
     const a = x + dx, b = y + dy;
@@ -24,13 +28,13 @@ function adj(i) {
 }
 
 // seats: [{type:'human'|'cpu', color, name?}]
-export function createGame(seats, rnd = Math.random) {
-  const n = seats.length;
+export function createGame(seats, rnd = Math.random, size = 7) {
+  const n = seats.length, N = SIZES.includes(size) ? size : 7;
   const st = {
-    n,
+    n, size: N,
     seats: seats.map(s => ({ type: s.type, color: s.color, name: s.name || '' })),
     board: Array.from({ length: N * N }, () => Math.floor(rnd() * COLORS.length)),
-    frogs: STARTS[n].map(p => ({ pos: p, alive: true })),
+    frogs: starts(n, N).map(p => ({ pos: p, alive: true })),
     turn: 0, chain: false, winner: -1, last: [],
     log: ['새 게임을 시작했어요.']
   };
@@ -44,6 +48,7 @@ export function pname(st, k) {
   return base + (s.type === 'cpu' ? '(컴퓨터)' : '');
 }
 
+export const sz = st => st.size || 7;
 const occ = st => new Set(st.frogs.filter(f => f.alive).map(f => f.pos));
 
 export function moves(st, k, chain = st.chain && k === st.turn) {
@@ -52,9 +57,9 @@ export function moves(st, k, chain = st.chain && k === st.turn) {
   const o = occ(st), res = new Map();
   if (chain) {
     const c = st.board[f.pos];
-    for (const a of adj(f.pos)) if (st.board[a] === c && !o.has(a)) res.set(a, 'chain');
+    for (const a of adj(f.pos, sz(st))) if (st.board[a] === c && !o.has(a)) res.set(a, 'chain');
   } else {
-    for (const a of adj(f.pos)) if (st.board[a] >= 0 && !o.has(a)) res.set(a, 'step');
+    for (const a of adj(f.pos, sz(st))) if (st.board[a] >= 0 && !o.has(a)) res.set(a, 'step');
     const col = st.seats[k].color;
     st.board.forEach((c, i) => { if (c === col && !o.has(i) && i !== f.pos && !res.has(i)) res.set(i, 'leap'); });
   }
@@ -83,7 +88,7 @@ export function play(st, to) {
   if (!m) return false;
   const f = st.frogs[k], from = f.pos;
   f.pos = to; st.board[from] = -1; st.last = [from];
-  st.log.push(`${pname(st, k)}: ${{ leap: '멀리 뛰어', step: '옮겨', chain: '연쇄로 건너' }[m.kind]} ${cellName(to)}로.`);
+  st.log.push(`${pname(st, k)}: ${{ leap: '멀리 뛰어', step: '옮겨', chain: '연쇄로 건너' }[m.kind]} ${cellName(to, sz(st))}로.`);
   if (st.log.length > 200) st.log.splice(0, st.log.length - 200);
   st.chain = true;
   if (moves(st, k).length) return true;

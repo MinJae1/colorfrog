@@ -1,4 +1,4 @@
-import { N, COLORS, rc, cellName, createGame, moves, play, cpuPick, pname } from './game.js';
+import { COLORS, SIZES, sz, rc, cellName, createGame, moves, play, cpuPick, pname } from './game.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -59,11 +59,14 @@ function frogSVG(c, k) {
 function draw(st, canPlay, info = {}) {
   const ms = canPlay ? new Map(moves(st, st.turn).map(m => [m.to, m.kind])) : new Map();
   let h = '';
+  const N = sz(st);
+  svg.setAttribute('viewBox', `0 0 ${N * C} ${N * C}`);
+  svg.setAttribute('aria-label', `${N}×${N} 연못 보드`);
   for (let i = 0; i < N * N; i++) {
-    const [x, y] = rc(i), cx = x * C + C / 2, cy = y * C + C / 2, c = st.board[i];
+    const [x, y] = rc(i, N), cx = x * C + C / 2, cy = y * C + C / 2, c = st.board[i];
     if (c < 0) continue;
     const k = ms.get(i);
-    h += `<g class="pad${k ? ' tgt' : ''}" data-i="${i}" ${k ? `role="button" tabindex="0" aria-label="${cellName(i)} ${COLORS[c].name} 연잎으로 ${{ leap: '멀리 뛰기', step: '옮기기', chain: '연쇄 이동' }[k]}"` : ''}>
+    h += `<g class="pad${k ? ' tgt' : ''}" data-i="${i}" ${k ? `role="button" tabindex="0" aria-label="${cellName(i, N)} ${COLORS[c].name} 연잎으로 ${{ leap: '멀리 뛰기', step: '옮기기', chain: '연쇄 이동' }[k]}"` : ''}>
       <ellipse cx="${cx + 4}" cy="${cy + 7}" rx="42" ry="40" fill="#0004"/>
       <path d="${padPath(cx, cy, i)}" fill="${COLORS[c].hex}" stroke="${COLORS[c].dk}" stroke-width="4"/>
       <path d="M${cx} ${cy} l-26 -14 M${cx} ${cy} l-20 22 M${cx} ${cy} l28 8" stroke="${COLORS[c].dk}" stroke-opacity=".35" stroke-width="2.5" fill="none"/>
@@ -74,12 +77,12 @@ function draw(st, canPlay, info = {}) {
   }
   const key = st.log.length + ':' + st.last.join();
   if (key !== rippleKey) {
-    for (const i of st.last || []) { const [x, y] = rc(i); h += `<circle class="rip" cx="${x * C + C / 2}" cy="${y * C + C / 2}" r="38" fill="none" stroke="#bfeff0" stroke-width="4"/>`; }
+    for (const i of st.last || []) { const [x, y] = rc(i, N); h += `<circle class="rip" cx="${x * C + C / 2}" cy="${y * C + C / 2}" r="38" fill="none" stroke="#bfeff0" stroke-width="4"/>`; }
     rippleKey = key;
   }
   st.frogs.forEach((f, k) => {
     if (!f.alive) return;
-    const [x, y] = rc(f.pos);
+    const [x, y] = rc(f.pos, N);
     h += `<g class="frog${k === st.turn && st.winner < 0 ? ' cur' : ''}" style="transform:translate(${x * C + C / 2}px,${y * C + C / 2 - 6}px)" pointer-events="none">${frogSVG(st.seats[k].color, k)}</g>`;
   });
   svg.innerHTML = h;
@@ -111,10 +114,10 @@ function draw(st, canPlay, info = {}) {
 }
 
 // ---------------- 이 기기 모드 ----------------
-const defCfg = () => ({ n: 2, seats: [{ type: 'human', color: 0 }, { type: 'cpu', color: 2 }, { type: 'cpu', color: 1 }, { type: 'cpu', color: 3 }] });
+const defCfg = () => ({ size: 9, n: 2, seats: [{ type: 'human', color: 0 }, { type: 'cpu', color: 2 }, { type: 'cpu', color: 1 }, { type: 'cpu', color: 3 }] });
 
 function localNew() {
-  S = createGame(cfg.seats.slice(0, cfg.n));
+  S = createGame(cfg.seats.slice(0, cfg.n), Math.random, cfg.size || 7);
   hist = []; winClosed = false;
   localRender();
 }
@@ -219,9 +222,9 @@ function onlineRender() {
     const open = r.seats.filter(s => s.type === 'human' && !s.taken).length;
     $('oStart').hidden = !r.host;
     $('oStart').disabled = open > 0;
-    $('wHint').textContent = r.host
+    $('wHint').textContent = `${r.size || 7}×${r.size || 7} 판 · ` + (r.host
       ? (open ? `친구 ${open}명이 더 들어와야 시작할 수 있어요. 코드나 링크를 보내 주세요.` : '모두 모였어요. 시작해 보세요!')
-      : '방장이 게임을 시작하기를 기다리고 있어요.';
+      : '방장이 게임을 시작하기를 기다리고 있어요.');
     if (S) draw(S, false, { hideWin: true });
     return;
   }
@@ -281,12 +284,12 @@ $('restart').onclick = () => { winClosed = false; mode === 'local' ? localNew() 
 $('again').onclick = () => { winClosed = false; mode === 'local' ? localNew() : sendMsg({ type: 'start' }); };
 $('win').onclick = e => { if (e.target === $('win')) { winClosed = true; $('win').classList.remove('show'); } };
 $('count').onchange = () => { cfg.seats = readSetup().seats; renderSetup(); };
-$('start').onclick = () => { const c = readSetup(); cfg.n = c.n; cfg.seats = c.seats; $('setupBox').open = false; localNew(); };
+$('start').onclick = () => { const c = readSetup(); cfg.n = c.n; cfg.seats = c.seats; cfg.size = +$('size').value; $('setupBox').open = false; localNew(); };
 $('oCount').onchange = renderCpuChecks;
 $('name').oninput = () => store.set('name', $('name').value);
 $('create').onclick = () => {
   const n = +$('oCount').value;
-  sendMsg({ type: 'create', n, color: +$('oColor').value, name: $('name').value, cpu: [false, ...Array.from({ length: n - 1 }, (_, j) => $('cpu' + (j + 1)).checked)] });
+  sendMsg({ type: 'create', n, size: +$('oSize').value, color: +$('oColor').value, name: $('name').value, cpu: [false, ...Array.from({ length: n - 1 }, (_, j) => $('cpu' + (j + 1)).checked)] });
 };
 $('join').onclick = () => {
   const code = $('code').value.trim().toUpperCase();
@@ -308,6 +311,7 @@ $('name').value = store.get('name') || '';
 renderCpuChecks();
 cfg = defCfg();
 $('count').value = cfg.n;
+$('size').value = cfg.size;
 renderSetup();
 localNew();
 
